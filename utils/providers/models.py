@@ -54,7 +54,10 @@ def get_model_provider(
 ) -> BaseProvider:
     """
     Get the first available provider instance for a given model. If a preferred
-    provider is specified, only it will be tried
+    provider is specified, only it will be tried.
+
+    For unregistered model names, falls back to CustomOpenAIProvider when
+    CUSTOM_OPENAI_API_KEY and CUSTOM_OPENAI_BASE_URL are set.
 
     Args:
         model_name: Name of the model
@@ -69,9 +72,17 @@ def get_model_provider(
     """
     model_name_to_config = _get_model_name_to_config()
     if model_name not in model_name_to_config:
+        from .custom_openai_provider import CustomOpenAIProvider
+
+        custom = _get_or_create_provider(CustomOpenAIProvider)
+        if custom.is_available():
+            return custom
+
         available = list(model_name_to_config.keys())
         raise ValueError(
-            f"Model '{model_name}' not found. Available models: {available}"
+            f"Model '{model_name}' not found. Available models: {available}. "
+            f"To use a custom OpenAI-compatible endpoint, set "
+            f"CUSTOM_OPENAI_API_KEY and CUSTOM_OPENAI_BASE_URL."
         )
 
     model_config = model_name_to_config[model_name]

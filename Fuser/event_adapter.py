@@ -71,7 +71,16 @@ class EventAdapter:
             raise RuntimeError(
                 "OpenAI SDK not available. Install openai>=1.40 and set OPENAI_API_KEY."
             )
-        self._client = OpenAI()
+        import os
+
+        base_url = os.environ.get("CUSTOM_OPENAI_BASE_URL")
+        api_key = os.environ.get("CUSTOM_OPENAI_API_KEY")
+        kwargs: dict[str, Any] = {}
+        if base_url:
+            kwargs["base_url"] = base_url
+        if api_key:
+            kwargs["api_key"] = api_key
+        self._client = OpenAI(**kwargs)
         return self._client
 
     def _append_event(self, ev: StreamDelta) -> None:
