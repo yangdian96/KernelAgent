@@ -110,6 +110,30 @@ def _write_sitecustomize_block_network(dst_dir: Path) -> None:
     (dst_dir / "sitecustomize.py").write_text(code, encoding="utf-8")
 
 
+def _force_kill_pgroup(p: subprocess.Popen) -> None:
+    """Best-effort SIGTERM → SIGKILL escalation for a process group."""
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except Exception:
+        pass
+    try:
+        p.wait(timeout=2.0)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(p.pid, signal.SIGKILL)
+    except Exception:
+        pass
+    try:
+        p.wait(timeout=3.0)
+    except subprocess.TimeoutExpired:
+        try:
+            p.kill()
+        except Exception:
+            pass
+
+
 def _run_candidate(
     run_dir,
     argv,
@@ -146,35 +170,11 @@ def _run_candidate(
                 break
             except subprocess.TimeoutExpired:
                 if cancel_event is not None and cancel_event.is_set():
-                    # Kill process group
-                    try:
-                        os.killpg(p.pid, signal.SIGTERM)
-                    except Exception:
-                        pass
-                    try:
-                        p.wait(timeout=1.0)
-                    except subprocess.TimeoutExpired:
-                        try:
-                            os.killpg(p.pid, signal.SIGKILL)
-                        except Exception:
-                            pass
-                        p.wait(timeout=1.0)
+                    _force_kill_pgroup(p)
                     rc = p.returncode if p.returncode is not None else -9
                     break
-                # Check wall-clock timeout
                 if time.time() - t_started > timeout_s:
-                    try:
-                        os.killpg(p.pid, signal.SIGTERM)
-                    except Exception:
-                        pass
-                    try:
-                        p.wait(timeout=1.0)
-                    except subprocess.TimeoutExpired:
-                        try:
-                            os.killpg(p.pid, signal.SIGKILL)
-                        except Exception:
-                            pass
-                        p.wait(timeout=1.0)
+                    _force_kill_pgroup(p)
                     rc = p.returncode if p.returncode is not None else -9
                     break
         # End while

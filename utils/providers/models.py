@@ -106,12 +106,20 @@ def get_model_provider(
         if provider.is_available():
             return provider
 
+    # All registered providers failed — fall back to CustomOpenAIProvider
+    from .custom_openai_provider import CustomOpenAIProvider
+
+    custom = _get_or_create_provider(CustomOpenAIProvider)
+    if custom.is_available():
+        return custom
+
     # No provider was available
     tried_names = [p.__name__ for p in providers_to_try]
     raise ValueError(
         f"No available provider for model '{model_name}'. "
         f"Tried providers: {tried_names}. "
-        f"Check API keys and dependencies."
+        f"To use a custom OpenAI-compatible endpoint, set "
+        f"CUSTOM_OPENAI_API_KEY and CUSTOM_OPENAI_BASE_URL."
     )
 
 
